@@ -715,8 +715,8 @@ function renderHistorico(){
         <td><span class="badge ${d.projeto==='PIT'?'badge-pit':'badge-extra'}">${d.projeto||'-'}</span></td>
         <td><span class="badge ${d.papel==='COMUM'?'badge-comum':d.papel==='FOTOGRÁFICO'?'badge-foto':'badge-adesivo'}">${d.papel||'-'}</span></td>
         <td style="display:flex;gap:4px">
-          <button class="btn btn-edit" onclick="window.abrirEdicao('${d.id}')"></button>
-          <button class="btn btn-danger" onclick="window.deletar('${d.id}')"></button>
+          <button class="btn btn-edit" onclick="window.abrirEdicao('${d.id}')">Editar</button>
+          <button class="btn btn-danger" onclick="window.deletar('${d.id}')">Excluir</button>
         </td>
       </tr>`).join('')}</tbody>
     </table></div>`;
