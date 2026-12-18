@@ -707,8 +707,8 @@ function renderHistorico(){
       <thead><tr><th>Data</th><th>Nome</th><th>MI</th><th>Escala</th><th>Tipo</th><th>Solicitante</th><th>Responsável</th><th>Qtd</th><th>Tamanho</th><th>Projeto</th><th>Papel</th><th>Ações</th></tr></thead>
       <tbody>${reg.map(d=>`<tr>
         <td>${d.data.split('-').reverse().join('/')}</td>
-        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${d.nome||''}">${d.nome||'-'}</td>
-        <td style="max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#666" title="${d.mi||''}">${d.mi||'-'}</td>
+        <td style="min-width:140px;max-width:260px;white-space:normal;word-break:break-word">${d.nome||'-'}</td>
+        <td style="min-width:90px;max-width:220px;white-space:normal;word-break:break-word;font-size:11px;color:#666">${d.mi||'-'}</td>
         <td style="font-size:11px;color:#666;white-space:nowrap">${d.escala||'-'}</td>
         <td>${d.tipo||'-'}</td><td>${d.solicitante||'-'}</td><td>${d.responsavel||'-'}</td>
         <td><strong>${d.qtd}</strong></td><td>${d.tamCustom||d.tamanho||'-'}</td>
