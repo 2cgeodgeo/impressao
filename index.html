@@ -154,6 +154,7 @@ tr:hover td{background:#f8f8fc}
     <div id="cartas-status" style="font-size:12px;margin-top:8px;color:#0a6b4a"></div>
     <div id="cartas-lista"></div>
   </div>
+  <div id="form-manual">
   <div class="form-grid">
     <div class="form-group"><label>Data *</label><input type="date" id="f-data"></div>
     <div class="form-group"><label>Nome / Descrição</label><input type="text" id="f-nome" placeholder="Ex: PIT, Banners DSG..."></div>
@@ -193,6 +194,7 @@ tr:hover td{background:#f8f8fc}
     <button class="btn btn-primary" onclick="window.salvarImpressao()">✔ Salvar impressão</button>
     <button class="btn" onclick="window.salvarImpressao(true)">Salvar e lançar outra (mantém os dados)</button>
     <button class="btn" onclick="window.limparForm()">Limpar</button>
+  </div>
   </div>
 </div>
 
@@ -695,17 +697,6 @@ window.salvarImpressao=async function(manter){
   if(!qtd){toast('! Informe a quantidade','#c0392b');return;}
   const v=id=>document.getElementById(id).value;
   const base={data,nome:v('f-nome'),escala:v('f-escala'),tipo:v('f-tipo'),solicitante:v('f-solicitante').trim(),responsavel:v('f-responsavel').trim(),secao:v('f-secao').trim(),qtd,tamanho:v('f-tamanho'),tamCustom:v('f-tam-custom'),projeto:v('f-projeto'),papel:v('f-papel'),finalidade:v('f-finalidade')};
-  if(cartasCarregadas.length>=2){
-    try{
-      for(const c of cartasCarregadas){
-        await addDoc(col,{...base,nome:c.nome,mi:c.mi,tipo:c.tipo,escala:c.escala||base.escala,tamanho:c.tamanho,tamCustom:c.tamCustom,criadoEm:new Date().toISOString()});
-      }
-      toast('OK '+cartasCarregadas.length+' impressões salvas!','#0a6b4a');
-      cartasCarregadas=[];renderCartasLista();document.getElementById('cartas-status').textContent='';
-      if(!manter)window.limparForm();
-    }catch(e){toast('X Erro ao salvar','#c0392b');}
-    return;
-  }
   const lote=v('f-mi-lote').split('\n').map(x=>x.trim()).filter(Boolean);
   const mis=lote.length?lote:[v('f-mi')];
   try{
@@ -823,12 +814,9 @@ function parseCarta(titulo,assunto,arquivo,w,h){
 function garantirOpcaoEscala(sel,esc){
   if(esc&&![...sel.options].some(o=>o.value===esc||o.text===esc)){const o=document.createElement('option');o.text=esc;sel.add(o);}
 }
-function aplicarCartaNoForm(c){
-  const set=(id,v)=>{document.getElementById(id).value=v;};
-  set('f-nome',c.nome);set('f-mi',c.mi);set('f-tipo',c.tipo);
-  if(c.escala){const sel=document.getElementById('f-escala');garantirOpcaoEscala(sel,c.escala);sel.value=c.escala;}
-  set('f-tamanho',c.tamanho);set('f-tam-custom',c.tamCustom);
-  window.miDigitado('f');
+function dataLocalHoje(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 window.carregarCartas=async function(inp){
   const arqs=[...inp.files];
@@ -839,6 +827,7 @@ window.carregarCartas=async function(inp){
   try{lib=await carregarPdfJs();}catch(e){st.style.color='#c0392b';st.textContent='Não foi possível carregar o leitor de PDF (verifique a internet).';return;}
   const lidas=[];
   for(const f of arqs){
+    let c;
     try{
       const buf=await f.arrayBuffer();
       const pdf=await lib.getDocument({data:buf}).promise;
@@ -846,49 +835,73 @@ window.carregarCartas=async function(inp){
       const pg=await pdf.getPage(1);
       const vp=pg.getViewport({scale:1});
       const info=(meta&&meta.info)||{};
-      lidas.push(parseCarta(info.Title,info.Subject,f.name,vp.width,vp.height));
+      c=parseCarta(info.Title,info.Subject,f.name,vp.width,vp.height);
       pdf.destroy();
     }catch(e){
-      lidas.push(parseCarta('','',f.name,0,0));
-      lidas[lidas.length-1].aviso='Não foi possível ler o PDF, dados tirados só do nome do arquivo.';
+      c=parseCarta('','',f.name,0,0);
+      c.aviso='Não foi possível ler o PDF, dados tirados só do nome do arquivo.';
     }
+    Object.assign(c,{data:dataLocalHoje(),qtd:1,solicitante:'',responsavel:'',secao:'',projeto:'PIT',papel:'COMUM',finalidade:''});
+    lidas.push(c);
   }
-  cartasCarregadas=lidas;cartaEditIdx=-1;
   inp.value='';
-  if(lidas.length===1){
-    aplicarCartaNoForm(lidas[0]);
-    cartasCarregadas=[];
-    document.getElementById('cartas-lista').innerHTML='';
-    const c=lidas[0];
-    st.style.color='#0a6b4a';
-    st.textContent='Carta lida: '+(c.nome||'(sem nome)')+(c.exportada?' - exportada em '+c.exportada:'')+'. Confira os campos abaixo e complete os manuais.'+(c.aviso?' '+c.aviso:'');
-  }else{
-    st.style.color='#0a6b4a';
-    st.textContent=lidas.length+' cartas carregadas. Os campos nome, MI, escala, tipo e tamanho vêm de cada arquivo; os demais campos abaixo valem para todas.';
-    renderCartasLista();
-  }
+  cartasCarregadas=cartasCarregadas.concat(lidas);
+  cartaEditIdx=-1;
+  renderCartasLista();
 }
 let cartaEditIdx=-1;
+function dataBR(d){return d?d.split('-').reverse().join('/'):'-';}
 function renderCartasLista(){
   const el=document.getElementById('cartas-lista');
-  if(!cartasCarregadas.length){el.innerHTML='';return;}
-  const optsTipo=document.getElementById('f-tipo').innerHTML;
-  const optsEsc=document.getElementById('f-escala').innerHTML;
-  const optsTam=document.getElementById('f-tamanho').innerHTML;
-  const inp='style="width:100%;min-width:110px;padding:5px 7px;border:1px solid #cfd0e6;border-radius:6px;font-size:12px;font-family:inherit"';
-  el.innerHTML='<div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Nome</th><th>MI</th><th>Tipo</th><th>Escala</th><th>Tamanho</th><th></th></tr></thead><tbody>'+
-    cartasCarregadas.map((c,i)=>{
-      if(i===cartaEditIdx){
-        return `<tr style="background:#f4f4ff"><td><input id="ce-nome" ${inp}></td><td><input id="ce-mi" ${inp} onchange="window.ceMiChange()"></td><td><select id="ce-tipo" ${inp}>${optsTipo}</select></td><td><select id="ce-escala" ${inp}>${optsEsc}</select></td><td><select id="ce-tam" ${inp}>${optsTam}</select><input id="ce-custom" ${inp} placeholder="Ex: 690x524mm" style="margin-top:4px;width:100%;padding:5px 7px;border:1px solid #cfd0e6;border-radius:6px;font-size:12px"></td><td style="white-space:nowrap"><button class="btn btn-primary btn-sm" onclick="window.salvarEdicaoCarta(${i})">OK</button> <button class="btn btn-sm" onclick="window.cancelarEdicaoCarta()">Cancelar</button></td></tr>`;
-      }
-      return `<tr><td>${c.nome||'-'}</td><td>${c.mi||'-'}</td><td>${c.tipo}</td><td>${c.escala||'-'}</td><td>${c.tamCustom||c.tamanho}</td><td style="white-space:nowrap"><button class="btn btn-edit" onclick="window.editarCarta(${i})">Editar</button> <button class="btn btn-danger" onclick="window.removerCarta(${i})">Remover</button></td></tr>`;
-    }).join('')+'</tbody></table></div>';
+  const st=document.getElementById('cartas-status');
+  document.getElementById('form-manual').style.display=cartasCarregadas.length?'none':'';
+  if(!cartasCarregadas.length){el.innerHTML='';st.textContent='';return;}
+  st.style.color='#0a6b4a';
+  st.textContent=cartasCarregadas.length+' carta(s) na fila. Clique em Editar para preencher data, quantidade, solicitante, responsável, seção, projeto, papel e finalidade, e depois em Lançar.';
+  const opt=id=>document.getElementById(id).innerHTML;
+  const inp='style="width:100%;padding:6px 8px;border:1px solid #cfd0e6;border-radius:6px;font-size:12px;font-family:inherit;background:#fff"';
+  const campo=(rot,html)=>`<div><div style="font-size:10px;font-weight:600;color:#777;margin-bottom:3px;text-transform:uppercase">${rot}</div>${html}</div>`;
+  const cards=cartasCarregadas.map((c,i)=>{
+    const chips=[c.mi||'-',c.tipo,c.escala||'-',c.tamCustom||c.tamanho,'Qtd '+c.qtd,dataBR(c.data),c.projeto,c.papel]
+      .map(t=>`<span style="background:#eef;border-radius:10px;padding:2px 8px;font-size:11px;margin-right:4px;display:inline-block;margin-bottom:3px">${t}</span>`).join('');
+    const pessoas=[c.solicitante&&('Solicitante: '+c.solicitante),c.responsavel&&('Responsável: '+c.responsavel),c.secao&&('Seção: '+c.secao)].filter(Boolean).join(' | ');
+    const pend=(!c.solicitante&&!c.responsavel)?'<span style="color:#c0630a;font-size:11px">Solicitante e responsável ainda não preenchidos.</span>':'';
+    const botoes=(i===cartaEditIdx)
+      ?`<button class="btn btn-primary btn-sm" onclick="window.salvarEdicaoCarta(${i})">OK</button> <button class="btn btn-sm" onclick="window.cancelarEdicaoCarta()">Cancelar</button>`
+      :`<button class="btn btn-edit" onclick="window.editarCarta(${i})">Editar</button> <button class="btn btn-primary btn-sm" onclick="window.lancarCarta(${i})">Lançar</button> <button class="btn btn-danger" onclick="window.removerCarta(${i})">Remover</button>`;
+    let corpo=`<div style="margin-top:6px">${chips}</div><div style="font-size:11px;color:#666">${pessoas}${c.finalidade?(pessoas?' | ':'')+'Finalidade: '+c.finalidade:''}</div>${pend}`;
+    if(i===cartaEditIdx){
+      corpo=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px">`+
+        campo('Data',`<input type="date" id="ce-data" ${inp}>`)+
+        campo('Nome',`<input id="ce-nome" ${inp}>`)+
+        campo('MI',`<input id="ce-mi" ${inp} onchange="window.ceMiChange()">`)+
+        campo('Tipo de produto',`<select id="ce-tipo" ${inp}>${opt('f-tipo')}</select>`)+
+        campo('Escala',`<select id="ce-escala" ${inp}>${opt('f-escala')}</select>`)+
+        campo('Solicitante',`<input id="ce-solic" list="dl-solic" autocomplete="off" ${inp}>`)+
+        campo('Responsável',`<input id="ce-resp" list="dl-resp" autocomplete="off" ${inp}>`)+
+        campo('Seção',`<input id="ce-secao" list="dl-secao" autocomplete="off" ${inp}>`)+
+        campo('Quantidade',`<input type="number" min="1" id="ce-qtd" ${inp}>`)+
+        campo('Tamanho',`<select id="ce-tam" ${inp}>${opt('f-tamanho')}</select>`)+
+        campo('Tamanho personalizado',`<input id="ce-custom" placeholder="Ex: 690x524mm" ${inp}>`)+
+        campo('Projeto',`<select id="ce-projeto" ${inp}>${opt('f-projeto')}</select>`)+
+        campo('Tipo de papel',`<select id="ce-papel" ${inp}>${opt('f-papel')}</select>`)+
+        `</div><div style="margin-top:10px">`+campo('Finalidade',`<textarea id="ce-final" rows="2" ${inp}></textarea>`)+`</div>`;
+    }
+    return `<div style="border:1px solid #dcdcf0;border-radius:8px;padding:10px 12px;margin-bottom:8px;background:${i===cartaEditIdx?'#f4f4ff':'#fff'}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">
+        <div style="min-width:200px;flex:1"><div style="font-weight:600;font-size:14px">${c.nome||'(sem nome)'}</div><div style="font-size:11px;color:#888;word-break:break-all">${c.arquivo}</div>${c.aviso?'<div style="font-size:11px;color:#c0630a">'+c.aviso+'</div>':''}</div>
+        <div style="white-space:nowrap">${botoes}</div>
+      </div>${corpo}</div>`;
+  }).join('');
+  el.innerHTML=`<div style="display:flex;gap:8px;margin:10px 0"><button class="btn btn-primary btn-sm" onclick="window.lancarTodasCartas()">Lançar todas</button><button class="btn btn-sm" onclick="window.limparFormCompleto()">Limpar lista</button></div>`+cards;
   if(cartaEditIdx>=0&&cartasCarregadas[cartaEditIdx]){
     const c=cartasCarregadas[cartaEditIdx];
     const g=id=>document.getElementById(id);
-    g('ce-nome').value=c.nome||'';g('ce-mi').value=c.mi||'';g('ce-tipo').value=c.tipo;
-    garantirOpcaoEscala(g('ce-escala'),c.escala);
-    g('ce-escala').value=c.escala||'';g('ce-tam').value=c.tamanho;g('ce-custom').value=c.tamCustom||'';
+    g('ce-data').value=c.data||'';g('ce-nome').value=c.nome||'';g('ce-mi').value=c.mi||'';g('ce-tipo').value=c.tipo;
+    garantirOpcaoEscala(g('ce-escala'),c.escala);g('ce-escala').value=c.escala||'';
+    g('ce-solic').value=c.solicitante||'';g('ce-resp').value=c.responsavel||'';g('ce-secao').value=c.secao||'';
+    g('ce-qtd').value=c.qtd;g('ce-tam').value=c.tamanho;g('ce-custom').value=c.tamCustom||'';
+    g('ce-projeto').value=c.projeto;g('ce-papel').value=c.papel;g('ce-final').value=c.finalidade||'';
   }
 }
 window.editarCarta=function(i){cartaEditIdx=i;renderCartasLista();}
@@ -902,15 +915,54 @@ window.ceMiChange=function(){
 window.salvarEdicaoCarta=function(i){
   const g=id=>document.getElementById(id).value;
   const c=cartasCarregadas[i];if(!c)return;
-  c.nome=g('ce-nome').trim();c.mi=g('ce-mi').trim().toUpperCase()||'ESPECIAL';c.tipo=g('ce-tipo');
-  c.escala=g('ce-escala');c.tamanho=g('ce-tam');c.tamCustom=g('ce-custom').trim();
+  c.data=g('ce-data');c.nome=g('ce-nome').trim();c.mi=g('ce-mi').trim().toUpperCase()||'ESPECIAL';c.tipo=g('ce-tipo');
+  c.escala=g('ce-escala');c.solicitante=g('ce-solic').trim();c.responsavel=g('ce-resp').trim();c.secao=g('ce-secao').trim();
+  c.qtd=parseInt(g('ce-qtd'))||0;c.tamanho=g('ce-tam');c.tamCustom=g('ce-custom').trim();
+  c.projeto=g('ce-projeto');c.papel=g('ce-papel');c.finalidade=g('ce-final').trim();
+  cartaEditIdx=-1;renderCartasLista();
+}
+function docDaCarta(c){
+  return {data:c.data,nome:c.nome,mi:c.mi,escala:c.escala,tipo:c.tipo,solicitante:c.solicitante,responsavel:c.responsavel,secao:c.secao,qtd:c.qtd,tamanho:c.tamanho,tamCustom:c.tamCustom,projeto:c.projeto,papel:c.papel,finalidade:c.finalidade,arquivo:c.arquivo,criadoEm:new Date().toISOString()};
+}
+function cartaValida(c){
+  if(!c.data){toast('! Informe a data de "'+(c.nome||c.arquivo)+'"','#c0392b');return false;}
+  if(!(c.qtd>0)){toast('! Informe a quantidade de "'+(c.nome||c.arquivo)+'"','#c0392b');return false;}
+  return true;
+}
+window.lancarCarta=async function(i){
+  const c=cartasCarregadas[i];if(!c)return;
+  if(!cartaValida(c))return;
+  if(!c.solicitante&&!c.responsavel&&!confirm('Solicitante e responsável estão vazios. Lançar mesmo assim?'))return;
+  try{
+    await addDoc(col,docDaCarta(c));
+    const k=cartasCarregadas.indexOf(c);if(k>=0)cartasCarregadas.splice(k,1);
+    cartaEditIdx=-1;renderCartasLista();
+    toast('OK Impressão lançada!','#0a6b4a');
+  }catch(e){toast('X Erro ao salvar','#c0392b');}
+}
+window.lancarTodasCartas=async function(){
+  if(!cartasCarregadas.length)return;
+  for(const c of cartasCarregadas){if(!cartaValida(c))return;}
+  if(cartasCarregadas.some(c=>!c.solicitante&&!c.responsavel)&&!confirm('Há cartas sem solicitante e responsável. Lançar todas mesmo assim?'))return;
+  const lista=cartasCarregadas.slice();
+  let n=0;
+  try{
+    for(const c of lista){
+      await addDoc(col,docDaCarta(c));
+      const k=cartasCarregadas.indexOf(c);if(k>=0)cartasCarregadas.splice(k,1);
+      n++;
+    }
+    toast('OK '+n+' impressões lançadas!','#0a6b4a');
+  }catch(e){toast('X Erro ao salvar (lançadas: '+n+')','#c0392b');}
   cartaEditIdx=-1;renderCartasLista();
 }
 window.removerCarta=function(i){
   cartaEditIdx=-1;
   cartasCarregadas.splice(i,1);
   renderCartasLista();
-  document.getElementById('cartas-status').textContent=cartasCarregadas.length?cartasCarregadas.length+' cartas carregadas.':'';
+}
+window.limparFormCompleto=function(){
+  cartasCarregadas=[];cartaEditIdx=-1;renderCartasLista();
 }
 window.duplicarImpressao=function(id){
   const d=dados.find(x=>x.id===id);if(!d)return;
