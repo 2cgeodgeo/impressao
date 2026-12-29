@@ -852,7 +852,7 @@ window.carregarCartas=async function(inp){
       lidas[lidas.length-1].aviso='Não foi possível ler o PDF, dados tirados só do nome do arquivo.';
     }
   }
-  cartasCarregadas=lidas;
+  cartasCarregadas=lidas;cartaEditIdx=-1;
   inp.value='';
   if(lidas.length===1){
     aplicarCartaNoForm(lidas[0]);
@@ -867,13 +867,46 @@ window.carregarCartas=async function(inp){
     renderCartasLista();
   }
 }
+let cartaEditIdx=-1;
 function renderCartasLista(){
   const el=document.getElementById('cartas-lista');
   if(!cartasCarregadas.length){el.innerHTML='';return;}
+  const optsTipo=document.getElementById('f-tipo').innerHTML;
+  const optsEsc=document.getElementById('f-escala').innerHTML;
+  const optsTam=document.getElementById('f-tamanho').innerHTML;
+  const inp='style="width:100%;min-width:110px;padding:5px 7px;border:1px solid #cfd0e6;border-radius:6px;font-size:12px;font-family:inherit"';
   el.innerHTML='<div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Nome</th><th>MI</th><th>Tipo</th><th>Escala</th><th>Tamanho</th><th></th></tr></thead><tbody>'+
-    cartasCarregadas.map((c,i)=>`<tr><td>${c.nome||'-'}</td><td>${c.mi||'-'}</td><td>${c.tipo}</td><td>${c.escala||'-'}</td><td>${c.tamCustom||c.tamanho}</td><td><button class="btn btn-danger" onclick="window.removerCarta(${i})">Remover</button></td></tr>`).join('')+'</tbody></table></div>';
+    cartasCarregadas.map((c,i)=>{
+      if(i===cartaEditIdx){
+        return `<tr style="background:#f4f4ff"><td><input id="ce-nome" ${inp}></td><td><input id="ce-mi" ${inp} onchange="window.ceMiChange()"></td><td><select id="ce-tipo" ${inp}>${optsTipo}</select></td><td><select id="ce-escala" ${inp}>${optsEsc}</select></td><td><select id="ce-tam" ${inp}>${optsTam}</select><input id="ce-custom" ${inp} placeholder="Ex: 690x524mm" style="margin-top:4px;width:100%;padding:5px 7px;border:1px solid #cfd0e6;border-radius:6px;font-size:12px"></td><td style="white-space:nowrap"><button class="btn btn-primary btn-sm" onclick="window.salvarEdicaoCarta(${i})">OK</button> <button class="btn btn-sm" onclick="window.cancelarEdicaoCarta()">Cancelar</button></td></tr>`;
+      }
+      return `<tr><td>${c.nome||'-'}</td><td>${c.mi||'-'}</td><td>${c.tipo}</td><td>${c.escala||'-'}</td><td>${c.tamCustom||c.tamanho}</td><td style="white-space:nowrap"><button class="btn btn-edit" onclick="window.editarCarta(${i})">Editar</button> <button class="btn btn-danger" onclick="window.removerCarta(${i})">Remover</button></td></tr>`;
+    }).join('')+'</tbody></table></div>';
+  if(cartaEditIdx>=0&&cartasCarregadas[cartaEditIdx]){
+    const c=cartasCarregadas[cartaEditIdx];
+    const g=id=>document.getElementById(id);
+    g('ce-nome').value=c.nome||'';g('ce-mi').value=c.mi||'';g('ce-tipo').value=c.tipo;
+    garantirOpcaoEscala(g('ce-escala'),c.escala);
+    g('ce-escala').value=c.escala||'';g('ce-tam').value=c.tamanho;g('ce-custom').value=c.tamCustom||'';
+  }
+}
+window.editarCarta=function(i){cartaEditIdx=i;renderCartasLista();}
+window.cancelarEdicaoCarta=function(){cartaEditIdx=-1;renderCartasLista();}
+window.ceMiChange=function(){
+  const info=miInfo(document.getElementById('ce-mi').value);
+  if(info&&document.getElementById('ce-tipo').value!=='MOSAICO'){
+    const sel=document.getElementById('ce-escala');garantirOpcaoEscala(sel,info.e);sel.value=info.e;
+  }
+}
+window.salvarEdicaoCarta=function(i){
+  const g=id=>document.getElementById(id).value;
+  const c=cartasCarregadas[i];if(!c)return;
+  c.nome=g('ce-nome').trim();c.mi=g('ce-mi').trim().toUpperCase();c.tipo=g('ce-tipo');
+  c.escala=g('ce-escala');c.tamanho=g('ce-tam');c.tamCustom=g('ce-custom').trim();
+  cartaEditIdx=-1;renderCartasLista();
 }
 window.removerCarta=function(i){
+  cartaEditIdx=-1;
   cartasCarregadas.splice(i,1);
   renderCartasLista();
   document.getElementById('cartas-status').textContent=cartasCarregadas.length?cartasCarregadas.length+' cartas carregadas.':'';
