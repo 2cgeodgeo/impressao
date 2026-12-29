@@ -157,9 +157,9 @@ tr:hover td{background:#f8f8fc}
     <div class="form-group"><label>Escala</label>
       <select id="f-escala"><option>1/2.000</option><option>1/10.000</option><option>1/25.000</option><option>1/50.000</option><option>1/100.000</option><option>SEM ESCALA</option><option>ESPECIAL</option><option>NÃO SISTEMÁTICO</option></select>
     </div>
-    <div class="form-group"><label>Solicitante</label><input type="text" id="f-solicitante" placeholder="Ex: Cmt Art Ex, DSG..."></div>
-    <div class="form-group"><label>Responsável</label><input type="text" id="f-responsavel" placeholder="Ex: Cap Perrut, Sgt Adam..."></div>
-    <div class="form-group"><label>Seção</label><input type="text" id="f-secao" placeholder="Ex: DGEO, RP, 3ª Seção..."></div>
+    <div class="form-group"><label>Solicitante</label><input type="text" id="f-solicitante" list="dl-solic" autocomplete="off" placeholder="Ex: Cmt Art Ex, DSG..."></div>
+    <div class="form-group"><label>Responsável</label><input type="text" id="f-responsavel" list="dl-resp" autocomplete="off" placeholder="Ex: Cap Perrut, Sgt Adam..."></div>
+    <div class="form-group"><label>Seção</label><input type="text" id="f-secao" list="dl-secao" autocomplete="off" placeholder="Ex: DGEO, RP, 3ª Seção..."></div>
     <div class="form-group"><label>Quantidade *</label><input type="number" id="f-qtd" min="1" value="1"></div>
     <div class="form-group"><label>Tamanho</label>
       <select id="f-tamanho"><option>A0</option><option>A1</option><option>A2</option><option>A3</option><option>A4</option><option>Outro</option></select>
@@ -177,11 +177,19 @@ tr:hover td{background:#f8f8fc}
       <textarea id="f-finalidade" placeholder="Descreva o objetivo da impressão..."></textarea>
     </div>
   </div>
-  <div style="display:flex;gap:10px">
+  <div style="margin-bottom:16px">
+    <div class="form-group"><label>Lançamento em lote: MIs (opcional) - uma por linha</label>
+      <textarea id="f-mi-lote" rows="3" placeholder="Cole ou digite uma MI por linha. Será criado um registro para cada linha, com os demais dados iguais (o campo MI acima é ignorado)."></textarea>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn btn-primary" onclick="window.salvarImpressao()">✔ Salvar impressão</button>
+    <button class="btn" onclick="window.salvarImpressao(true)">Salvar e lançar outra (mantém os dados)</button>
     <button class="btn" onclick="window.limparForm()">Limpar</button>
   </div>
 </div>
+
+<datalist id="dl-solic"></datalist><datalist id="dl-resp"></datalist><datalist id="dl-secao"></datalist>
 
 <!-- HISTÓRICO -->
 <div id="tab-historico" class="pane">
@@ -191,6 +199,14 @@ tr:hover td{background:#f8f8fc}
     <select id="hist-tipo" onchange="window.renderHistorico()"><option value="">Todos os tipos</option></select>
     <select id="hist-projeto" onchange="window.renderHistorico()"><option value="">PIT + Extra PIT</option><option>PIT</option><option>EXTRA PIT</option></select>
     <input type="text" id="hist-busca" placeholder="Buscar nome, MI, solicitante..." oninput="window.renderHistorico()" style="flex:1;min-width:180px">
+  </div>
+  <div class="filter-row">
+    <select id="hist-escala" onchange="window.renderHistorico()"><option value="">Todas as escalas</option></select>
+    <select id="hist-solic" onchange="window.renderHistorico()"><option value="">Todos os solicitantes</option></select>
+    <select id="hist-resp" onchange="window.renderHistorico()"><option value="">Todos os responsáveis</option></select>
+    <label style="font-size:12px;color:#666">De <input type="date" id="hist-de" onchange="window.renderHistorico()"></label>
+    <label style="font-size:12px;color:#666">Até <input type="date" id="hist-ate" onchange="window.renderHistorico()"></label>
+    <button class="btn btn-sm" onclick="window.limparFiltrosHist()">Limpar filtros</button>
   </div>
   <div id="tabela-historico"><div class="loading">Carregando registros...</div></div>
 </div>
@@ -291,6 +307,18 @@ tr:hover td{background:#f8f8fc}
     <div class="insumo-card"><div class="insumo-header" style="color:#3c3a8e;font-weight:700"><span>Total Genérico</span></div><div id="tintas-gen-total"></div></div>
   </div>
 
+  <!-- PREVISAO DE DURACAO -->
+  <div class="section-title">Previsão de duração do estoque</div>
+  <div class="sel-row">
+    <span>Ritmo calculado pelos últimos:</span>
+    <select id="prev-janela" onchange="window.renderPrevisao()"><option value="30">30 dias</option><option value="60">60 dias</option><option value="90" selected>90 dias</option><option value="180">180 dias</option></select>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:8px">
+    <div class="insumo-card"><div class="insumo-header"><span>Papel (DGEO + Almoxarifado)</span></div><div id="prev-papel"></div></div>
+    <div class="insumo-card"><div class="insumo-header"><span>Cartuchos por cor (todos os tipos somados)</span></div><div id="prev-tinta"></div></div>
+  </div>
+  <div id="prev-nota" style="font-size:11px;color:#888;margin-bottom:20px"></div>
+
   <!-- CONSUMO MENSAL -->
   <div class="section-title">Consumo Mensal de Insumos</div>
   <div class="sel-row">
@@ -317,9 +345,9 @@ tr:hover td{background:#f8f8fc}
       <div class="form-group"><label>Tipo de produto</label>
         <select id="e-tipo"><option>CARTA TOPO</option><option>CARTA ORTO</option><option>MAPA TEMÁTICO</option><option>BANNER</option><option>MOSAICO</option><option>ANAGLIFO</option><option>OUTROS</option></select>
       </div>
-      <div class="form-group"><label>Solicitante</label><input type="text" id="e-solicitante"></div>
-      <div class="form-group"><label>Responsável</label><input type="text" id="e-responsavel"></div>
-      <div class="form-group"><label>Seção</label><input type="text" id="e-secao"></div>
+      <div class="form-group"><label>Solicitante</label><input type="text" id="e-solicitante" list="dl-solic" autocomplete="off"></div>
+      <div class="form-group"><label>Responsável</label><input type="text" id="e-responsavel" list="dl-resp" autocomplete="off"></div>
+      <div class="form-group"><label>Seção</label><input type="text" id="e-secao" list="dl-secao" autocomplete="off"></div>
       <div class="form-group"><label>Quantidade *</label><input type="number" id="e-qtd" min="1"></div>
       <div class="form-group"><label>Tamanho</label>
         <select id="e-tamanho"><option>A0</option><option>A1</option><option>A2</option><option>A3</option><option>A4</option><option>Outro</option></select>
@@ -575,10 +603,27 @@ function popularSelects(){
     el.innerHTML=base+MESES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
     el.value=val;
   });
+  [['hist-escala','escala','Todas as escalas'],['hist-solic','solicitante','Todos os solicitantes'],['hist-resp','responsavel','Todos os responsáveis']].forEach(([id,campo,rot])=>{
+    const el=document.getElementById(id);if(!el)return;
+    const val=el.value;
+    const vals=[...new Set(dados.map(d=>(d[campo]||'').trim()))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    el.innerHTML='<option value="">'+rot+'</option>'+vals.map(v=>`<option value="${v.replace(/"/g,'&quot;')}">${v}</option>`).join('');
+    el.value=val;
+  });
+  atualizarSugestoes();
   const ht=document.getElementById('hist-tipo');
   if(ht){const val=ht.value;const tipos=[...new Set(dados.map(d=>d.tipo))].filter(Boolean).sort();ht.innerHTML='<option value="">Todos os tipos</option>'+tipos.map(t=>`<option>${t}</option>`).join('');ht.value=val;}
 }
 
+function atualizarSugestoes(){
+  [['dl-solic','solicitante'],['dl-resp','responsavel'],['dl-secao','secao']].forEach(([id,campo])=>{
+    const el=document.getElementById(id);if(!el)return;
+    const cont={};
+    dados.forEach(d=>{const v=(d[campo]||'').trim();if(v)cont[v]=(cont[v]||0)+1;});
+    const vals=Object.keys(cont).sort((a,b)=>cont[b]-cont[a]||a.localeCompare(b,'pt-BR'));
+    el.innerHTML=vals.map(v=>`<option value="${v.replace(/"/g,'&quot;')}"></option>`).join('');
+  });
+}
 function filtrar(ano,mes){
   return dados.filter(d=>{if(!d.data)return false;return(!ano||d.data.slice(0,4)===ano)&&(!mes||parseInt(d.data.slice(5,7))===parseInt(mes));});
 }
@@ -636,18 +681,44 @@ function renderDash(){
 }
 window.renderDash=renderDash;
 
-window.salvarImpressao=async function(){
+window.salvarImpressao=async function(manter){
   const data=document.getElementById('f-data').value;
   if(!data){toast('! Informe a data','#c0392b');return;}
   const qtd=parseInt(document.getElementById('f-qtd').value)||0;
   if(!qtd){toast('! Informe a quantidade','#c0392b');return;}
+  const v=id=>document.getElementById(id).value;
+  const base={data,nome:v('f-nome'),escala:v('f-escala'),tipo:v('f-tipo'),solicitante:v('f-solicitante').trim(),responsavel:v('f-responsavel').trim(),secao:v('f-secao').trim(),qtd,tamanho:v('f-tamanho'),tamCustom:v('f-tam-custom'),projeto:v('f-projeto'),papel:v('f-papel'),finalidade:v('f-finalidade')};
+  const lote=v('f-mi-lote').split('\n').map(x=>x.trim()).filter(Boolean);
+  const mis=lote.length?lote:[v('f-mi')];
   try{
-    await addDoc(col,{data,nome:document.getElementById('f-nome').value,mi:document.getElementById('f-mi').value,escala:document.getElementById('f-escala').value,tipo:document.getElementById('f-tipo').value,solicitante:document.getElementById('f-solicitante').value,responsavel:document.getElementById('f-responsavel').value,secao:document.getElementById('f-secao').value,qtd,tamanho:document.getElementById('f-tamanho').value,tamCustom:document.getElementById('f-tam-custom').value,projeto:document.getElementById('f-projeto').value,papel:document.getElementById('f-papel').value,finalidade:document.getElementById('f-finalidade').value,criadoEm:new Date().toISOString()});
-    toast('OK Impressão salva!','#0a6b4a');window.limparForm();
+    for(const mi of mis){
+      await addDoc(col,{...base,mi,criadoEm:new Date().toISOString()});
+    }
+    toast(mis.length>1?('OK '+mis.length+' impressões salvas!'):'OK Impressão salva!','#0a6b4a');
+    if(manter){
+      document.getElementById('f-mi').value='';
+      document.getElementById('f-mi-lote').value='';
+    }else{window.limparForm();}
   }catch(e){toast('X Erro ao salvar','#c0392b');}
 }
+window.duplicarImpressao=function(id){
+  const d=dados.find(x=>x.id===id);if(!d)return;
+  const set=(k,val)=>{document.getElementById(k).value=val;};
+  set('f-data',new Date().toISOString().slice(0,10));
+  set('f-nome',d.nome||'');set('f-mi',d.mi||'');set('f-mi-lote','');
+  set('f-escala',d.escala||'1/25.000');set('f-tipo',d.tipo||'CARTA TOPO');
+  set('f-solicitante',d.solicitante||'');set('f-responsavel',d.responsavel||'');set('f-secao',d.secao||'');
+  set('f-qtd',d.qtd||1);set('f-tamanho',d.tamanho||'A0');set('f-tam-custom',d.tamCustom||'');
+  set('f-projeto',d.projeto||'PIT');set('f-papel',d.papel||'COMUM');set('f-finalidade',d.finalidade||'');
+  window.switchTab('registro');
+  toast('Dados copiados. Ajuste o que precisar e salve.');
+}
+window.limparFiltrosHist=function(){
+  ['hist-mes','hist-tipo','hist-projeto','hist-escala','hist-solic','hist-resp','hist-busca','hist-de','hist-ate'].forEach(id=>{document.getElementById(id).value='';});
+  renderHistorico();
+}
 window.limparForm=function(){
-  ['f-nome','f-mi','f-solicitante','f-responsavel','f-secao','f-finalidade','f-tam-custom'].forEach(id=>document.getElementById(id).value='');
+  ['f-mi-lote','f-nome','f-mi','f-solicitante','f-responsavel','f-secao','f-finalidade','f-tam-custom'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('f-qtd').value=1;
   document.getElementById('f-data').value=new Date().toISOString().slice(0,10);
 }
@@ -694,7 +765,15 @@ function renderHistorico(){
   const tipo=document.getElementById('hist-tipo').value;
   const proj=document.getElementById('hist-projeto').value;
   const busca=document.getElementById('hist-busca').value.toLowerCase();
-  let reg=filtrar(ano,mes);
+  const fEsc=document.getElementById('hist-escala').value;
+  const fSol=document.getElementById('hist-solic').value;
+  const fRes=document.getElementById('hist-resp').value;
+  const de=document.getElementById('hist-de').value;
+  const ate=document.getElementById('hist-ate').value;
+  let reg=(de||ate)?dados.filter(d=>d.data&&(!de||d.data>=de)&&(!ate||d.data<=ate)):filtrar(ano,mes);
+  if(fEsc)reg=reg.filter(d=>d.escala===fEsc);
+  if(fSol)reg=reg.filter(d=>(d.solicitante||'').trim()===fSol);
+  if(fRes)reg=reg.filter(d=>(d.responsavel||'').trim()===fRes);
   if(tipo)reg=reg.filter(d=>d.tipo===tipo);
   if(proj)reg=reg.filter(d=>d.projeto===proj);
   if(busca)reg=reg.filter(d=>[d.nome,d.mi,d.solicitante,d.responsavel,d.secao,d.finalidade].join(' ').toLowerCase().includes(busca));
@@ -716,6 +795,7 @@ function renderHistorico(){
         <td><span class="badge ${d.papel==='COMUM'?'badge-comum':d.papel==='FOTOGRÁFICO'?'badge-foto':'badge-adesivo'}">${d.papel||'-'}</span></td>
         <td style="display:flex;gap:4px">
           <button class="btn btn-edit" onclick="window.abrirEdicao('${d.id}')">Editar</button>
+          <button class="btn btn-edit" onclick="window.duplicarImpressao('${d.id}')">Duplicar</button>
           <button class="btn btn-danger" onclick="window.deletar('${d.id}')">Excluir</button>
         </td>
       </tr>`).join('')}</tbody>
@@ -1071,8 +1151,73 @@ function renderInsumos(){
   renderPorPlotter(TINTAS_B_DGEO, TINTAS_B_ALMO, 'tintas-plotter-b', true);
   renderPorPlotter(TINTAS_P_DGEO, TINTAS_P_ALMO, 'tintas-plotter-p', false);
 
+  renderPrevisao();
   renderConsumo();
 }
+
+function renderPrevisao(){
+  const jan=parseInt(document.getElementById('prev-janela').value)||90;
+  const hoje=new Date();hoje.setHours(0,0,0,0);
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const ini=new Date(hoje);ini.setDate(ini.getDate()-jan+1);
+  const reg=dados.filter(d=>d.data&&d.data>=iso(ini)&&d.data<=iso(hoje));
+  const datas=dados.map(d=>d.data).filter(Boolean).sort();
+  let dias=jan;
+  if(datas.length){
+    const prim=new Date(datas[0]+'T00:00:00');
+    const desde=Math.floor((hoje-prim)/86400000)+1;
+    if(desde>0&&desde<jan)dias=desde;
+  }
+  const cmPorTamanho={A0:60,A1:45,A2:42,A3:30,A4:21};
+  const metros={COMUM:0,FOTO:0,ADESIVO:0,VEGETAL:0};
+  let totalImp=0;
+  reg.forEach(d=>{
+    const tam=d.tamCustom||d.tamanho||'A0';
+    const pap=(d.papel||'COMUM').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+    const m=((cmPorTamanho[tam]||60)*(d.qtd||0))/100;
+    totalImp+=(d.qtd||0);
+    if(pap.includes('FOTO'))metros.FOTO+=m;
+    else if(pap.includes('ADES'))metros.ADESIVO+=m;
+    else if(pap.includes('VEG'))metros.VEGETAL+=m;
+    else metros.COMUM+=m;
+  });
+  function linha(nome,detalhe,qtdEstoque,consumoDia,unidade){
+    let txt,cor='#888',fim='';
+    if(!qtdEstoque){txt='Sem estoque';cor='#c0392b';}
+    else if(!consumoDia){txt='Sem consumo no período';}
+    else{
+      const diasRest=qtdEstoque/consumoDia;
+      const sem=diasRest/7;
+      const f=new Date(hoje);f.setDate(f.getDate()+Math.floor(diasRest));
+      txt=(sem<1?'menos de 1 semana':(sem<10?sem.toFixed(1).replace('.',','):Math.round(sem))+' semanas');
+      fim=' (até ~'+String(f.getDate()).padStart(2,'0')+'/'+String(f.getMonth()+1).padStart(2,'0')+'/'+f.getFullYear()+')';
+      cor=sem<4?'#c0392b':sem<8?'#e67e22':'#0a6b4a';
+    }
+    return `<div class="insumo-row"><span class="insumo-nome" style="flex:1">${nome}<br><span style="font-size:11px;color:#aaa">${detalhe}</span></span><span style="color:${cor};font-weight:700;text-align:right">${txt}<span style="font-size:11px;font-weight:400;color:#888">${fim}</span></span></div>`;
+  }
+  const papeis=[
+    {nome:'Comum (61x30m)',ids:['p_comum_dgeo','p_comum_almo'],m:30,k:'COMUM'},
+    {nome:'Fotográfico 180g (914x30m)',ids:['p_foto_dgeo','p_foto_almo'],m:30,k:'FOTO'},
+    {nome:'Adesivo 180g (914x30m)',ids:['p_adesivo_dgeo'],m:30,k:'ADESIVO'},
+    {nome:'Vegetal (61x50m)',ids:['p_vegetal_dgeo'],m:50,k:'VEGETAL'},
+  ];
+  document.getElementById('prev-papel').innerHTML=papeis.map(p=>{
+    const bob=p.ids.reduce((a,id)=>a+getQtd(id),0);
+    const metrosEst=bob*p.m;
+    return linha(p.nome,bob+' bobina(s) = '+metrosEst+' m | consumo '+(metros[p.k]/dias*7).toFixed(1).replace('.',',')+' m/semana',metrosEst,metros[p.k]/dias);
+  }).join('');
+  const mlPorCor={MB:0.202,PB:0.228,GR:0.296,CY:0.245,MA:0.139,YE:0.197};
+  const nomes={MB:'Matte Black',PB:'Photo Black',GR:'Gray',CY:'Cyan',MA:'Magenta',YE:'Yellow'};
+  const todas=[].concat(TINTAS_GEN_DGEO,TINTAS_GEN_ALMO,TINTAS_B_DGEO,TINTAS_B_ALMO,TINTAS_P_DGEO,TINTAS_P_ALMO);
+  document.getElementById('prev-tinta').innerHTML=Object.keys(mlPorCor).map(k=>{
+    const cart=todas.filter(t=>t.id.split('_')[1]===k.toLowerCase()).reduce((a,t)=>a+getQtd(t.id),0);
+    const mlEst=cart*130;
+    const mlDia=mlPorCor[k]*totalImp/dias;
+    return linha(nomes[k],cart+' cartucho(s) de 130 ml | consumo '+(mlDia*7).toFixed(0)+' ml/semana',mlEst,mlDia);
+  }).join('');
+  document.getElementById('prev-nota').textContent='Previsão baseada nas '+totalImp+' impressões lançadas nos últimos '+dias+' dias, no mesmo ritmo, usando as estimativas de consumo dos balanços. Vermelho: menos de 4 semanas; laranja: menos de 8 semanas. Os cartuchos somam as plotters T930/T2530 e T2600DR.';
+}
+window.renderPrevisao=renderPrevisao;
 
 function renderConsumo(){
   popularSelects();
