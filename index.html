@@ -805,6 +805,7 @@ function parseCarta(titulo,assunto,arquivo,w,h){
   });
   partes.forEach(t=>{if(!mi&&miInfo(t))mi=t.toUpperCase();});
   if(!escala&&mi){escala=miInfo(mi).e;}
+  if(!mi)mi='ESPECIAL';
   let nome='';
   if(idxEsc>=0)nome=partes.slice(idxEsc+1).filter(t=>t.toUpperCase()!==mi).join(' ');
   if(!nome)nome=partes.filter(t=>!/^(carta|mapa|topografica|topografico|ortoimagem|militar|especial|matricial|vetorial|nao|scn)$/i.test(t.normalize('NFD').replace(/[\u0300-\u036f]/g,''))&&t.toUpperCase()!==mi&&!/^\d+k$/i.test(t)).join(' ');
@@ -901,7 +902,7 @@ window.ceMiChange=function(){
 window.salvarEdicaoCarta=function(i){
   const g=id=>document.getElementById(id).value;
   const c=cartasCarregadas[i];if(!c)return;
-  c.nome=g('ce-nome').trim();c.mi=g('ce-mi').trim().toUpperCase();c.tipo=g('ce-tipo');
+  c.nome=g('ce-nome').trim();c.mi=g('ce-mi').trim().toUpperCase()||'ESPECIAL';c.tipo=g('ce-tipo');
   c.escala=g('ce-escala');c.tamanho=g('ce-tam');c.tamCustom=g('ce-custom').trim();
   cartaEditIdx=-1;renderCartasLista();
 }
